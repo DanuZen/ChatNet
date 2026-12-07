@@ -4,6 +4,7 @@ import id.ac.unp.chatnet.common.Protocol;
 import id.ac.unp.chatnet.common.model.UserInfo;
 import id.ac.unp.chatnet.server.db.LogDao;
 import id.ac.unp.chatnet.server.log.ActivityLogger;
+import id.ac.unp.chatnet.server.service.AuthService;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -16,6 +17,8 @@ import java.nio.charset.StandardCharsets;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Handler satu thread per client yang terhubung ke server melalui socket TCP.
@@ -27,6 +30,7 @@ public class ClientHandler implements Runnable {
     private final ClientRegistry registry;
     private final LogDao logDao;
     private final ActivityLogger activityLogger;
+    private final AuthService authService;
     private final String ipAddress;
     private final String hostname;
     private final String connectedAt;
@@ -38,11 +42,13 @@ public class ClientHandler implements Runnable {
     private volatile UserInfo userInfo;
     private volatile boolean closed;
 
-    public ClientHandler(Socket socket, ClientRegistry registry, LogDao logDao, ActivityLogger activityLogger) {
+    public ClientHandler(Socket socket, ClientRegistry registry, LogDao logDao,
+                         ActivityLogger activityLogger, AuthService authService) {
         this.socket = socket;
         this.registry = registry;
         this.logDao = logDao;
         this.activityLogger = activityLogger;
+        this.authService = authService;
         InetAddress addr = socket.getInetAddress();
         this.ipAddress = addr != null ? addr.getHostAddress() : "unknown";
         this.hostname = addr != null ? addr.getHostName() : "unknown";
@@ -96,19 +102,90 @@ public class ClientHandler implements Runnable {
 
         switch (frame.command()) {
             case Protocol.CMD_PING -> sendLine(Protocol.encode(Protocol.CMD_OK, Protocol.CMD_PING, "PONG"));
+            case Protocol.CMD_REGISTER -> handleRegister(frame);
+            case Protocol.CMD_LOGIN -> handleLogin(frame);
             case Protocol.CMD_LOGOUT -> {
                 if (userInfo != null) {
                     String username = userInfo.getUsername();
+                    String display = userInfo.getDisplayName();
                     registry.logout(username, this);
                     activityLogger.log(userInfo.getId(), "DISCONNECT", "Logout: " + username, ipAddress);
-                    registry.broadcastLine(Protocol.encode(Protocol.CMD_USER_OFFLINE, username, userInfo.getDisplayName()));
+                    registry.broadcastLine(Protocol.encode(Protocol.CMD_USER_OFFLINE, username, display));
                     this.userInfo = null;
                 }
                 sendLine(Protocol.encode(Protocol.CMD_OK, Protocol.CMD_LOGOUT));
             }
-            default -> sendError(frame.command(), Protocol.ERR_NOT_AUTHENTICATED,
-                    "Perintah belum tersedia atau memerlukan autentikasi.");
+            case Protocol.CMD_USERS -> {
+                if (userInfo == null) {
+                    sendError(Protocol.CMD_USERS, Protocol.ERR_NOT_AUTHENTICATED, "Silakan login terlebih dahulu.");
+                    return;
+                }
+                sendOnlineUsers();
+            }
+            default -> {
+                if (userInfo == null) {
+                    sendError(frame.command(), Protocol.ERR_NOT_AUTHENTICATED, "Silakan login terlebih dahulu.");
+                } else {
+                    sendError(frame.command(), Protocol.ERR_VALIDATION, "Perintah belum didukung.");
+                }
+            }
         }
+    }
+
+    private void handleRegister(Protocol.Frame frame) {
+        if (authService == null) {
+            sendError(Protocol.CMD_REGISTER, Protocol.ERR_INTERNAL, "Layanan autentikasi belum siap.");
+            return;
+        }
+        String username = frame.field(0);
+        String displayName = frame.field(1);
+        String password = frame.field(2);
+        AuthService.AuthResult result = authService.register(username, displayName, password, ipAddress);
+        if (result.success()) {
+            sendLine(Protocol.encode(Protocol.CMD_OK, Protocol.CMD_REGISTER, result.userInfo().getUsername()));
+        } else {
+            sendError(Protocol.CMD_REGISTER, result.errorCode(), result.errorMessage());
+        }
+    }
+
+    private void handleLogin(Protocol.Frame frame) {
+        if (authService == null) {
+            sendError(Protocol.CMD_LOGIN, Protocol.ERR_INTERNAL, "Layanan autentikasi belum siap.");
+            return;
+        }
+        if (userInfo != null) {
+            sendError(Protocol.CMD_LOGIN, Protocol.ERR_ALREADY_LOGGED_IN, "Anda sudah login.");
+            return;
+        }
+        String username = frame.field(0);
+        String password = frame.field(1);
+        AuthService.AuthResult result = authService.login(username, password, this, ipAddress);
+        if (result.success()) {
+            UserInfo info = result.userInfo();
+            setUserInfo(info);
+            sendLine(Protocol.encode(Protocol.CMD_OK, Protocol.CMD_LOGIN,
+                    String.valueOf(info.getId()), info.getUsername(), info.getDisplayName()));
+            sendOnlineUsers();
+            String onlinePush = Protocol.encode(Protocol.CMD_USER_ONLINE, info.getUsername(), info.getDisplayName());
+            for (ClientHandler other : registry.getAllConnections()) {
+                if (other != this && other.getUserInfo() != null) {
+                    other.sendLine(onlinePush);
+                }
+            }
+        } else {
+            sendError(Protocol.CMD_LOGIN, result.errorCode(), result.errorMessage());
+        }
+    }
+
+    private void sendOnlineUsers() {
+        List<UserInfo> online = registry.getOnlineUserInfos();
+        List<String> fields = new ArrayList<>(1 + online.size() * 2);
+        fields.add(Protocol.CMD_USERS);
+        for (UserInfo u : online) {
+            fields.add(u.getUsername());
+            fields.add(u.getDisplayName());
+        }
+        sendLine(Protocol.encode(Protocol.CMD_OK, fields.toArray(new String[0])));
     }
 
     public void sendLine(String line) {
