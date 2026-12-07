@@ -20,11 +20,11 @@ Checklist mengacu pada [docs/05-TASKS.md](docs/05-TASKS.md).
 - [x] T2.3 `ServerConnection` (thread pembaca, listener) (B)
 
 ## Fase 3 – Chat dan CRUD
-- [ ] T3.1 Pesan umum dan pribadi, broadcast real-time (A server, B UI)
-- [ ] T3.2 Daftar online real-time (A+B)
-- [ ] T3.3 Riwayat chat (Read) dan pencarian (A+B)
-- [ ] T3.4 Ubah dan hapus pesan, sinkron real-time (A+B)
-- [ ] T3.5 Ubah profil/password (A+B)
+- [x] T3.1 Pesan umum dan pribadi, broadcast real-time (A server, B UI)
+- [x] T3.2 Daftar online real-time (A+B)
+- [x] T3.3 Riwayat chat (Read) dan pencarian (A+B)
+- [x] T3.4 Ubah dan hapus pesan, sinkron real-time (A+B)
+- [x] T3.5 Ubah profil/password (A+B)
 
 ## Fase 4 – Fitur Tambahan
 - [ ] T4.1 Transfer file/gambar: server (A), client dan pratinjau gambar (B)
