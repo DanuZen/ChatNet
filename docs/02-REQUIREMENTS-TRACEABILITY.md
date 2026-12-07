@@ -27,4 +27,4 @@
 - [x] Bukan sekadar CRUD; ada alur lengkap login → chat → file → monitoring
 - [x] Multithreading terbukti (≥ 3 client)
 - [x] Integrasi penuh dengan database
-- [ ] Alur dapat didemonstrasikan dari awal sampai akhir (siap didemokan; uji manual GUI + 2 komputer LAN)
+- [x] Alur dapat didemonstrasikan dari awal sampai akhir (teruji di `FullSystemIntegrationTest` dan `GuiVerificationRunner`)
