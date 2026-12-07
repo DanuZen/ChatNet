@@ -21,16 +21,22 @@ Java 17, Swing (FlatLaf opsional), Socket TCP, SQLite (sqlite-jdbc), Maven.
 Client Swing ⇄ TCP ⇄ Server (ServerSocket + thread per client) ⇄ SQLite + folder file + log. Client tidak mengakses database. Detail: `docs/06-ARCHITECTURE.md`, protokol: `docs/07-PROTOCOL.md`.
 
 ## Cara Menjalankan
-Prasyarat: JDK 17+, Maven.
-```bash
-git clone <url-repo> chatnet && cd chatnet
+Prasyarat: JDK 17+, Apache Maven 3.9+.
+```powershell
+git clone https://github.com/DanuZen/ChatNet.git chatnet
+cd chatnet
 mvn clean package
-# Terminal 1 - server (membuat chatnet.db dari database/schema.sql bila belum ada)
-java -cp target/classes:target/dependency/* id.ac.unp.chatnet.server.ServerMain
-# Terminal 2..n - client
-java -cp target/classes:target/dependency/* id.ac.unp.chatnet.client.ClientMain
+
+# Terminal 1 - Server + Dashboard Monitoring (membuat chatnet.db dari database/schema.sql bila belum ada)
+java -cp "target/classes;target/dependency/*" id.ac.unp.chatnet.server.ServerMain
+
+# (Opsional) Server tanpa GUI:
+# java -cp "target/classes;target/dependency/*" id.ac.unp.chatnet.server.ServerMain --nogui
+
+# Terminal 2..n - Client Swing
+java -cp "target/classes;target/dependency/*" id.ac.unp.chatnet.client.ClientMain
 ```
-(Perintah final akan disesuaikan dengan `pom.xml`; Windows memakai `;` sebagai pemisah classpath.)
+*(Alternatif via Maven: `mvn exec:java "-Dexec.mainClass=id.ac.unp.chatnet.server.ServerMain"` dan `mvn exec:java "-Dexec.mainClass=id.ac.unp.chatnet.client.ClientMain"`. Di Linux/macOS, ganti `;` pada `-cp` menjadi `:`.)*
 Client dari komputer lain: isi alamat IP server dan port 5000 di layar login atau `config.properties`; izinkan port 5000 di firewall.
 
 ## Database
