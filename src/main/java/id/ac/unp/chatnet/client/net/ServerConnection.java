@@ -121,12 +121,11 @@ public class ServerConnection implements AutoCloseable {
         }
     }
 
-    public void sendFilePayload(String headerLine, byte[] data) throws IOException {
+    public void sendRawBytes(byte[] data) throws IOException {
         if (closed) {
             throw new IOException("Koneksi sudah ditutup.");
         }
         synchronized (writeLock) {
-            out.write((headerLine + "\n").getBytes(StandardCharsets.UTF_8));
             out.write(data);
             out.flush();
         }

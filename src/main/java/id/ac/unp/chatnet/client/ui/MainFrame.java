@@ -9,8 +9,10 @@ import id.ac.unp.chatnet.common.model.UserInfo;
 import javax.swing.BorderFactory;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.DefaultListModel;
+import javax.swing.ImageIcon;
 import javax.swing.JButton;
 import javax.swing.JDialog;
+import javax.swing.JFileChooser;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -23,6 +25,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -31,9 +34,13 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
+import java.awt.Image;
 import java.awt.Insets;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -66,6 +73,8 @@ public class MainFrame extends JFrame implements ServerConnection.ServerListener
     protected final JButton downloadButton = new JButton("Unduh/Pratinjau");
 
     private String activeChatPartner = ""; // "" = Ruang Umum
+    private volatile byte[] pendingUploadBytes;
+    private volatile String pendingUploadName;
 
     public MainFrame(ServerConnection connection, UserInfo currentUser, String host, int port) {
         this.connection = connection;
@@ -202,11 +211,39 @@ public class MainFrame extends JFrame implements ServerConnection.ServerListener
     }
 
     protected void onSendFileAction() {
-        JOptionPane.showMessageDialog(this, "Fitur transfer file akan diaktifkan pada Fase 4.");
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Pilih File atau Gambar (Maks 5 MB)");
+        if (chooser.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        File file = chooser.getSelectedFile();
+        String err = Validator.validateFile(file.getName(), file.length());
+        if (err != null) {
+            JOptionPane.showMessageDialog(this, err, "Validasi File", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        try {
+            byte[] bytes = Files.readAllBytes(file.toPath());
+            this.pendingUploadBytes = bytes;
+            this.pendingUploadName = Validator.sanitizeFileName(file.getName());
+            fileButton.setEnabled(false);
+            connection.sendLine(Protocol.encode(
+                    Protocol.CMD_FILE_SEND,
+                    activeChatPartner,
+                    this.pendingUploadName,
+                    String.valueOf(bytes.length)
+            ));
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(this, "Gagal membaca file: " + e.getMessage(),
+                    "Error", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
     protected void onDownloadFileAction(ChatMessage selected) {
-        JOptionPane.showMessageDialog(this, "Fitur unduh/pratinjau file akan diaktifkan pada Fase 4.");
+        if (selected == null || selected.getFileId() == null) {
+            return;
+        }
+        connection.sendLine(Protocol.encode(Protocol.CMD_FILE_GET, String.valueOf(selected.getFileId())));
     }
 
     private void updateSelectionButtons() {
@@ -337,7 +374,11 @@ public class MainFrame extends JFrame implements ServerConnection.ServerListener
     public void onFrame(Protocol.Frame frame) {
         switch (frame.command()) {
             case Protocol.CMD_OK -> handleOkFrame(frame);
+            case Protocol.CMD_READY -> sendPendingFileBytes();
             case Protocol.CMD_ERROR -> {
+                pendingUploadBytes = null;
+                pendingUploadName = null;
+                fileButton.setEnabled(true);
                 String msg = frame.field(2);
                 JOptionPane.showMessageDialog(this, msg, "Error (" + frame.field(0) + ")", JOptionPane.ERROR_MESSAGE);
             }
@@ -381,6 +422,89 @@ public class MainFrame extends JFrame implements ServerConnection.ServerListener
             JOptionPane.showMessageDialog(this, "Profil berhasil diperbarui.", "Profil", JOptionPane.INFORMATION_MESSAGE);
         } else if (Protocol.CMD_SEARCH.equals(req)) {
             showSearchResults(frame);
+        } else if (Protocol.CMD_FILE_SEND.equals(req)) {
+            fileButton.setEnabled(true);
+        }
+    }
+
+    private void sendPendingFileBytes() {
+        byte[] bytes = this.pendingUploadBytes;
+        this.pendingUploadBytes = null;
+        this.pendingUploadName = null;
+        if (bytes == null) {
+            fileButton.setEnabled(true);
+            return;
+        }
+        Thread uploadThread = new Thread(() -> {
+            try {
+                connection.sendRawBytes(bytes);
+            } catch (IOException e) {
+                SwingUtilities.invokeLater(() -> {
+                    fileButton.setEnabled(true);
+                    JOptionPane.showMessageDialog(this, "Gagal mengirim file: " + e.getMessage(),
+                            "Error Upload", JOptionPane.ERROR_MESSAGE);
+                });
+            }
+        }, "chatnet-file-upload");
+        uploadThread.setDaemon(true);
+        uploadThread.start();
+    }
+
+    @Override
+    public void onFileData(long fileId, String fileName, byte[] data) {
+        if (Validator.isImageFile(fileName)) {
+            showImagePreviewDialog(fileName, data);
+        } else {
+            saveFileDialog(fileName, data);
+        }
+    }
+
+    private void showImagePreviewDialog(String fileName, byte[] data) {
+        ImageIcon rawIcon = new ImageIcon(data);
+        int w = rawIcon.getIconWidth();
+        int h = rawIcon.getIconHeight();
+        ImageIcon displayIcon = rawIcon;
+        if (w > 540 || h > 420) {
+            double scale = Math.min(540.0 / w, 420.0 / h);
+            Image scaled = rawIcon.getImage().getScaledInstance(
+                    (int) Math.max(1, w * scale), (int) Math.max(1, h * scale), Image.SCALE_SMOOTH);
+            displayIcon = new ImageIcon(scaled);
+        }
+
+        JDialog dialog = new JDialog(this, "Pratinjau Gambar: " + fileName, true);
+        JPanel panel = new JPanel(new BorderLayout(8, 8));
+        panel.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        panel.add(new JScrollPane(new JLabel(displayIcon)), BorderLayout.CENTER);
+
+        JButton saveBtn = new JButton("Simpan ke Disk...");
+        JButton closeBtn = new JButton("Tutup");
+        saveBtn.addActionListener(e -> saveFileDialog(fileName, data));
+        closeBtn.addActionListener(e -> dialog.dispose());
+        JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        btns.add(saveBtn);
+        btns.add(closeBtn);
+        panel.add(btns, BorderLayout.SOUTH);
+
+        dialog.setContentPane(panel);
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    private void saveFileDialog(String fileName, byte[] data) {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setDialogTitle("Simpan File");
+        chooser.setSelectedFile(new File(Validator.sanitizeFileName(fileName)));
+        if (chooser.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
+            try {
+                Files.write(chooser.getSelectedFile().toPath(), data);
+                JOptionPane.showMessageDialog(this,
+                        "File berhasil disimpan ke:\n" + chooser.getSelectedFile().getAbsolutePath(),
+                        "Unduh Selesai", JOptionPane.INFORMATION_MESSAGE);
+            } catch (IOException e) {
+                JOptionPane.showMessageDialog(this, "Gagal menyimpan file: " + e.getMessage(),
+                        "Error", JOptionPane.ERROR_MESSAGE);
+            }
         }
     }
 

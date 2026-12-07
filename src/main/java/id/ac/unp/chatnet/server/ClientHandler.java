@@ -2,11 +2,13 @@ package id.ac.unp.chatnet.server;
 
 import id.ac.unp.chatnet.common.Protocol;
 import id.ac.unp.chatnet.common.model.ChatMessage;
+import id.ac.unp.chatnet.common.model.FileInfo;
 import id.ac.unp.chatnet.common.model.UserInfo;
 import id.ac.unp.chatnet.server.db.LogDao;
 import id.ac.unp.chatnet.server.log.ActivityLogger;
 import id.ac.unp.chatnet.server.service.AuthService;
 import id.ac.unp.chatnet.server.service.ChatService;
+import id.ac.unp.chatnet.server.service.FileService;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -34,6 +36,7 @@ public class ClientHandler implements Runnable {
     private final ActivityLogger activityLogger;
     private final AuthService authService;
     private final ChatService chatService;
+    private final FileService fileService;
     private final String ipAddress;
     private final String hostname;
     private final String connectedAt;
@@ -47,17 +50,24 @@ public class ClientHandler implements Runnable {
 
     public ClientHandler(Socket socket, ClientRegistry registry, LogDao logDao,
                          ActivityLogger activityLogger, AuthService authService) {
-        this(socket, registry, logDao, activityLogger, authService, null);
+        this(socket, registry, logDao, activityLogger, authService, null, null);
     }
 
     public ClientHandler(Socket socket, ClientRegistry registry, LogDao logDao,
                          ActivityLogger activityLogger, AuthService authService, ChatService chatService) {
+        this(socket, registry, logDao, activityLogger, authService, chatService, null);
+    }
+
+    public ClientHandler(Socket socket, ClientRegistry registry, LogDao logDao,
+                         ActivityLogger activityLogger, AuthService authService,
+                         ChatService chatService, FileService fileService) {
         this.socket = socket;
         this.registry = registry;
         this.logDao = logDao;
         this.activityLogger = activityLogger;
         this.authService = authService;
         this.chatService = chatService;
+        this.fileService = fileService;
         InetAddress addr = socket.getInetAddress();
         this.ipAddress = addr != null ? addr.getHostAddress() : "unknown";
         this.hostname = addr != null ? addr.getHostName() : "unknown";
@@ -136,6 +146,8 @@ public class ClientHandler implements Runnable {
             case Protocol.CMD_HISTORY -> handleHistory(frame);
             case Protocol.CMD_SEARCH -> handleSearch(frame);
             case Protocol.CMD_PROFILE_UPDATE -> handleProfileUpdate(frame);
+            case Protocol.CMD_FILE_SEND -> handleFileSend(frame);
+            case Protocol.CMD_FILE_GET -> handleFileGet(frame);
             default -> {
                 if (userInfo == null) {
                     sendError(frame.command(), Protocol.ERR_NOT_AUTHENTICATED, "Silakan login terlebih dahulu.");
@@ -254,6 +266,80 @@ public class ClientHandler implements Runnable {
                     Protocol.CMD_USER_ONLINE, updated.getUsername(), updated.getDisplayName()));
         } else {
             sendError(Protocol.CMD_PROFILE_UPDATE, res.errorCode(), res.errorMessage());
+        }
+    }
+
+    private void handleFileSend(Protocol.Frame frame) {
+        if (!requireAuth(Protocol.CMD_FILE_SEND) || fileService == null) {
+            return;
+        }
+        String toUsername = frame.field(0);
+        String fileName = frame.field(1);
+        long size = parseLong(frame.field(2), -1);
+
+        FileService.ValidationError err = fileService.validateUpload(fileName, size);
+        if (err != null) {
+            sendError(Protocol.CMD_FILE_SEND, err.code(), err.message());
+            return;
+        }
+
+        sendLine(Protocol.encode(Protocol.CMD_READY));
+        try {
+            byte[] data = in.readNBytes((int) size);
+            if (data.length != size) {
+                sendError(Protocol.CMD_FILE_SEND, Protocol.ERR_VALIDATION, "Data file tidak lengkap.");
+                return;
+            }
+            ChatService.ServiceResult<FileInfo> res =
+                    fileService.saveUploadedFile(userInfo, toUsername, fileName, data, ipAddress);
+            if (res.success()) {
+                sendLine(Protocol.encode(Protocol.CMD_OK, Protocol.CMD_FILE_SEND,
+                        String.valueOf(res.data().getId())));
+            } else {
+                sendError(Protocol.CMD_FILE_SEND, res.errorCode(), res.errorMessage());
+            }
+        } catch (IOException e) {
+            sendError(Protocol.CMD_FILE_SEND, Protocol.ERR_INTERNAL, "Gagal membaca stream file.");
+        }
+    }
+
+    private void handleFileGet(Protocol.Frame frame) {
+        if (!requireAuth(Protocol.CMD_FILE_GET) || fileService == null) {
+            return;
+        }
+        long fileId = parseLong(frame.field(0), -1);
+        if (fileId <= 0) {
+            sendError(Protocol.CMD_FILE_GET, Protocol.ERR_VALIDATION, "ID file tidak valid.");
+            return;
+        }
+        ChatService.ServiceResult<FileService.FileDownload> res =
+                fileService.loadFileForDownload(userInfo, fileId, ipAddress);
+        if (!res.success()) {
+            sendError(Protocol.CMD_FILE_GET, res.errorCode(), res.errorMessage());
+            return;
+        }
+        FileService.FileDownload dl = res.data();
+        sendFileData(dl.fileInfo(), dl.data());
+    }
+
+    private void sendFileData(FileInfo info, byte[] data) {
+        if (closed || out == null) {
+            return;
+        }
+        String header = Protocol.encode(
+                Protocol.CMD_FILE_DATA,
+                String.valueOf(info.getId()),
+                info.getOriginalName(),
+                String.valueOf(data.length)
+        );
+        synchronized (writeLock) {
+            try {
+                out.write((header + "\n").getBytes(StandardCharsets.UTF_8));
+                out.write(data);
+                out.flush();
+            } catch (IOException e) {
+                closeQuietly();
+            }
         }
     }
 
