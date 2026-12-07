@@ -9,10 +9,10 @@ Checklist mengacu pada [docs/05-TASKS.md](docs/05-TASKS.md).
 - [ ] T0.4 Sepakati protokol `docs/07-PROTOCOL.md` (A+B)
 
 ## Fase 1 – Fondasi
-- [ ] T1.1 `common`: model, konstanta protokol, `Validator`, `Protocol` encode/decode (B)
-- [ ] T1.2 `server.db`: koneksi SQLite, inisialisasi skema, DAO user/message/file/log (A)
-- [ ] T1.3 `server`: `ChatServer` (accept + thread pool), `ClientHandler`, `ClientRegistry` (A)
-- [ ] T1.4 Logger: `logs/server.log` + tabel `activity_logs` (A)
+- [x] T1.1 `common`: model, konstanta protokol, `Validator`, `Protocol` encode/decode (B)
+- [x] T1.2 `server.db`: koneksi SQLite, inisialisasi skema, DAO user/message/file/log (A)
+- [x] T1.3 `server`: `ChatServer` (accept + thread pool), `ClientHandler`, `ClientRegistry` (A)
+- [x] T1.4 Logger: `logs/server.log` + tabel `activity_logs` (A)
 
 ## Fase 2 – Autentikasi
 - [ ] T2.1 Register dan login di server (hash PBKDF2, tolak login ganda) (A)
