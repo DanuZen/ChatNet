@@ -1,0 +1,14 @@
+target/
+*.class
+*.log
+logs/
+storage/
+*.db
+*.db-wal
+*.db-shm
+.idea/
+*.iml
+.vscode/
+nbproject/private/
+_arsip/
+config.local.properties
