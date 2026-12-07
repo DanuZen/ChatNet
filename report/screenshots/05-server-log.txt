@@ -1,0 +1,15 @@
+[2026-12-07 16:46:46] [SERVER_START] [ip=127.0.0.1] Server listening on port 51176
+[2026-12-07 16:46:47] [CONNECT] [ip=192.168.40.108] Client terhubung (JARVIS)
+[2026-12-07 16:46:47] [REGISTER] [ip=192.168.40.108] Akun baru terdaftar: wira_23
+[2026-12-07 16:46:47] [LOGIN_OK] [ip=192.168.40.108] Login berhasil: wira_23
+[2026-12-07 16:46:47] [CONNECT] [ip=127.0.0.1] Client terhubung (ojs.test)
+[2026-12-07 16:46:47] [REGISTER] [ip=127.0.0.1] Akun baru terdaftar: budi_01
+[2026-12-07 16:46:47] [LOGIN_OK] [ip=127.0.0.1] Login berhasil: budi_01
+[2026-12-07 16:46:48] [CONNECT] [ip=127.0.0.1] Client terhubung (ojs.test)
+[2026-12-07 16:46:48] [REGISTER] [ip=127.0.0.1] Akun baru terdaftar: citra_2
+[2026-12-07 16:46:48] [LOGIN_OK] [ip=127.0.0.1] Login berhasil: citra_2
+[2026-12-07 16:46:48] [MSG_SEND] [ip=192.168.40.108] [UMUM] Halo semua, server ChatNet sudah berjalan di LAN!
+[2026-12-07 16:46:48] [MSG_SEND] [ip=127.0.0.1] [UMUM] Halo Wira! Koneksi dari client 2 lancar.
+[2026-12-07 16:46:48] [MSG_SEND] [ip=127.0.0.1] [UMUM] Client 3 juga sudah terhubung real-time.
+[2026-12-07 16:46:48] [MSG_EDIT] [ip=192.168.40.108] Edit pesan #1
+[2026-12-07 16:46:48] [FILE_UPLOAD] [ip=127.0.0.1] topologi-lan.png (609 bytes)

@@ -19,7 +19,7 @@
 | Source code | Client + server dalam satu paket project | [x] |
 | Database (.sql) | `database/schema.sql` dapat diimpor langsung | [x] |
 | Video demo | Semua fitur berjalan lengkap | [ ] (tugas manual) |
-| Laporan Word & PDF | Dokumentasi lengkap | [ ] (tugas manual; bahan di `report/BAHAN_LAPORAN.md`) |
+| Laporan Word & PDF | Dokumentasi lengkap | [x] (`report/Laporan_ChatNet.docx`, `report/Laporan_ChatNet.pdf`) |
 | Flowchart & arsitektur | Diagram alur dan arsitektur (`report/assets/`) | [x] |
 
 ## Cek Syarat Penolakan

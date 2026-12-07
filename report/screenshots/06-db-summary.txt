@@ -1,0 +1,13 @@
+=== USERS ===
+1 | wira_23 | Wira Fikri | 2026-12-07 16:46:47
+2 | budi_01 | Budi Santoso | 2026-12-07 16:46:47
+3 | citra_2 | Citra Lestari | 2026-12-07 16:46:48
+
+=== MESSAGES ===
+1 | sender=1 | TEXT | Halo semua, server ChatNet sudah berjalan di LAN 192.168.40.108! | edited=2026-12-07 16:46:48
+2 | sender=2 | TEXT | Halo Wira! Koneksi dari client 2 lancar. | edited=null
+3 | sender=3 | TEXT | Client 3 juga sudah terhubung real-time. | edited=null
+4 | sender=2 | IMAGE | topologi-lan.png | edited=null
+
+=== FILES ===
+1 | topologi-lan.png | 609 B | image/png

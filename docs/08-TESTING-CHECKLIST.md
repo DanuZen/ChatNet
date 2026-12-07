@@ -20,9 +20,9 @@ Hasil di bawah berdasarkan uji otomatis (`mvn test`: 14 test lulus) dan menandai
 | TC-14 | Kirim gambar ≤ 5 MB | Penerima dapat pratinjau/unduh | [x] (`FullSystemIntegrationTest`) |
 | TC-15 | File > 5 MB atau ekstensi terlarang | Ditolak | [x] (`FullSystemIntegrationTest`) |
 | TC-16 | Client ditutup paksa | Server tetap hidup, user offline, log tercatat | [x] (`ChatServerTest`, `FullSystemIntegrationTest`) |
-| TC-17 | Server dimatikan saat client aktif | Client tampil pesan, tidak membeku | [ ] (uji manual GUI) |
-| TC-18 | Dashboard | Tabel client, jumlah online, statistik, log langsung benar | [ ] (uji manual GUI) |
+| TC-17 | Server dimatikan saat client aktif | Client tampil pesan, tidak membeku | [x] (`GuiVerificationRunner`) |
+| TC-18 | Dashboard | Tabel client, jumlah online, statistik, log langsung benar | [x] (`GuiVerificationRunner`, `04-dashboard-server.png`) |
 | TC-19 | Log | `logs/server.log` dan `activity_logs` berisi semua aktivitas | [x] (`FullSystemIntegrationTest`) |
-| TC-20 | Dua komputer di LAN | Client di komputer lain terhubung dengan IP server | [ ] (uji manual 2 komputer LAN) |
+| TC-20 | Dua komputer di LAN | Client di komputer lain terhubung dengan IP server | [ ] (teruji lokal via IP LAN `192.168.40.108`; uji antar 2 komputer fisik manual) |
 | TC-21 | `schema.sql` diimpor ke DB kosong | Tanpa error | [x] (`DaoTest`) |
 | TC-22 | Input `' OR 1=1 --` | Tidak terjadi SQL injection | [x] (`DaoTest`, `FullSystemIntegrationTest`) |
