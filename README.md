@@ -46,4 +46,4 @@ Client dari komputer lain: isi alamat IP server dan port 5000 di layar login ata
 Lihat folder `docs/` (analisis perintah, PRD, traceability, workflow/flowchart, ERD, tugas, arsitektur, protokol, pengujian, kerangka laporan, skrip demo) dan `report/assets/` (diagram siap pakai).
 
 ## Tautan
-Video demo: (isi) · Laporan: `report/`
+Video demo: https://youtu.be/BSOBnO9P6E8 · Laporan: `report/`
