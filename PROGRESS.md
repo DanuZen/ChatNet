@@ -27,8 +27,8 @@ Checklist mengacu pada [docs/05-TASKS.md](docs/05-TASKS.md).
 - [x] T3.5 Ubah profil/password (A+B)
 
 ## Fase 4 – Fitur Tambahan
-- [ ] T4.1 Transfer file/gambar: server (A), client dan pratinjau gambar (B)
-- [ ] T4.2 Dashboard monitoring Swing: tabel client, statistik, log langsung (A)
+- [x] T4.1 Transfer file/gambar: server (A), client dan pratinjau gambar (B)
+- [x] T4.2 Dashboard monitoring Swing: tabel client, statistik, log langsung (A)
 
 ## Fase 5 – Kehandalan dan Uji
 - [ ] T5.1 Uji 3+ client, uji 2 komputer di LAN, uji client putus mendadak
