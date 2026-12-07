@@ -12,8 +12,7 @@ ChatNet adalah aplikasi chat desktop berarsitektur client-server. Banyak client 
 ## Anggota dan Pembagian Tugas
 | Nama | NIM | Peran |
 |---|---|---|
-| Wira Fikri Ramadanu | 23343023 | Server, database, dashboard |
-| {{Nama Anggota 2}} | {{NIM}} | Client Swing, validasi UI, laporan |
+| Wira Fikri Ramadanu | 23343023 | Server, database, dashboard, client Swing, dokumentasi |
 
 ## Teknologi
 Java 17, Swing (FlatLaf opsional), Socket TCP, SQLite (sqlite-jdbc), Maven.
