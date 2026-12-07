@@ -15,9 +15,9 @@ Checklist mengacu pada [docs/05-TASKS.md](docs/05-TASKS.md).
 - [x] T1.4 Logger: `logs/server.log` + tabel `activity_logs` (A)
 
 ## Fase 2 – Autentikasi
-- [ ] T2.1 Register dan login di server (hash PBKDF2, tolak login ganda) (A)
-- [ ] T2.2 `LoginFrame` dan `RegisterFrame` dengan validasi client (B)
-- [ ] T2.3 `ServerConnection` (thread pembaca, listener) (B)
+- [x] T2.1 Register dan login di server (hash PBKDF2, tolak login ganda) (A)
+- [x] T2.2 `LoginFrame` dan `RegisterFrame` dengan validasi client (B)
+- [x] T2.3 `ServerConnection` (thread pembaca, listener) (B)
 
 ## Fase 3 – Chat dan CRUD
 - [ ] T3.1 Pesan umum dan pribadi, broadcast real-time (A server, B UI)
