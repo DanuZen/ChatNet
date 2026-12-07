@@ -1,10 +1,12 @@
 package id.ac.unp.chatnet.server;
 
 import id.ac.unp.chatnet.common.Protocol;
+import id.ac.unp.chatnet.common.model.ChatMessage;
 import id.ac.unp.chatnet.common.model.UserInfo;
 import id.ac.unp.chatnet.server.db.LogDao;
 import id.ac.unp.chatnet.server.log.ActivityLogger;
 import id.ac.unp.chatnet.server.service.AuthService;
+import id.ac.unp.chatnet.server.service.ChatService;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
@@ -31,6 +33,7 @@ public class ClientHandler implements Runnable {
     private final LogDao logDao;
     private final ActivityLogger activityLogger;
     private final AuthService authService;
+    private final ChatService chatService;
     private final String ipAddress;
     private final String hostname;
     private final String connectedAt;
@@ -44,11 +47,17 @@ public class ClientHandler implements Runnable {
 
     public ClientHandler(Socket socket, ClientRegistry registry, LogDao logDao,
                          ActivityLogger activityLogger, AuthService authService) {
+        this(socket, registry, logDao, activityLogger, authService, null);
+    }
+
+    public ClientHandler(Socket socket, ClientRegistry registry, LogDao logDao,
+                         ActivityLogger activityLogger, AuthService authService, ChatService chatService) {
         this.socket = socket;
         this.registry = registry;
         this.logDao = logDao;
         this.activityLogger = activityLogger;
         this.authService = authService;
+        this.chatService = chatService;
         InetAddress addr = socket.getInetAddress();
         this.ipAddress = addr != null ? addr.getHostAddress() : "unknown";
         this.hostname = addr != null ? addr.getHostName() : "unknown";
@@ -116,12 +125,17 @@ public class ClientHandler implements Runnable {
                 sendLine(Protocol.encode(Protocol.CMD_OK, Protocol.CMD_LOGOUT));
             }
             case Protocol.CMD_USERS -> {
-                if (userInfo == null) {
-                    sendError(Protocol.CMD_USERS, Protocol.ERR_NOT_AUTHENTICATED, "Silakan login terlebih dahulu.");
+                if (!requireAuth(Protocol.CMD_USERS)) {
                     return;
                 }
                 sendOnlineUsers();
             }
+            case Protocol.CMD_MSG_SEND -> handleMsgSend(frame);
+            case Protocol.CMD_MSG_EDIT -> handleMsgEdit(frame);
+            case Protocol.CMD_MSG_DELETE -> handleMsgDelete(frame);
+            case Protocol.CMD_HISTORY -> handleHistory(frame);
+            case Protocol.CMD_SEARCH -> handleSearch(frame);
+            case Protocol.CMD_PROFILE_UPDATE -> handleProfileUpdate(frame);
             default -> {
                 if (userInfo == null) {
                     sendError(frame.command(), Protocol.ERR_NOT_AUTHENTICATED, "Silakan login terlebih dahulu.");
@@ -129,6 +143,128 @@ public class ClientHandler implements Runnable {
                     sendError(frame.command(), Protocol.ERR_VALIDATION, "Perintah belum didukung.");
                 }
             }
+        }
+    }
+
+    private boolean requireAuth(String cmd) {
+        if (userInfo == null) {
+            sendError(cmd, Protocol.ERR_NOT_AUTHENTICATED, "Silakan login terlebih dahulu.");
+            return false;
+        }
+        return true;
+    }
+
+    private void handleMsgSend(Protocol.Frame frame) {
+        if (!requireAuth(Protocol.CMD_MSG_SEND) || chatService == null) {
+            return;
+        }
+        String toUsername = frame.field(0);
+        String text = frame.field(1);
+        ChatService.ServiceResult<ChatMessage> res = chatService.sendMessage(userInfo, toUsername, text, ipAddress);
+        if (res.success()) {
+            sendLine(Protocol.encode(Protocol.CMD_OK, Protocol.CMD_MSG_SEND, String.valueOf(res.data().getId())));
+        } else {
+            sendError(Protocol.CMD_MSG_SEND, res.errorCode(), res.errorMessage());
+        }
+    }
+
+    private void handleMsgEdit(Protocol.Frame frame) {
+        if (!requireAuth(Protocol.CMD_MSG_EDIT) || chatService == null) {
+            return;
+        }
+        long messageId = parseLong(frame.field(0), -1);
+        if (messageId <= 0) {
+            sendError(Protocol.CMD_MSG_EDIT, Protocol.ERR_VALIDATION, "ID pesan tidak valid.");
+            return;
+        }
+        String newText = frame.field(1);
+        ChatService.ServiceResult<ChatMessage> res = chatService.editMessage(userInfo, messageId, newText, ipAddress);
+        if (res.success()) {
+            sendLine(Protocol.encode(Protocol.CMD_OK, Protocol.CMD_MSG_EDIT, String.valueOf(messageId)));
+        } else {
+            sendError(Protocol.CMD_MSG_EDIT, res.errorCode(), res.errorMessage());
+        }
+    }
+
+    private void handleMsgDelete(Protocol.Frame frame) {
+        if (!requireAuth(Protocol.CMD_MSG_DELETE) || chatService == null) {
+            return;
+        }
+        long messageId = parseLong(frame.field(0), -1);
+        if (messageId <= 0) {
+            sendError(Protocol.CMD_MSG_DELETE, Protocol.ERR_VALIDATION, "ID pesan tidak valid.");
+            return;
+        }
+        ChatService.ServiceResult<ChatMessage> res = chatService.deleteMessage(userInfo, messageId, ipAddress);
+        if (res.success()) {
+            sendLine(Protocol.encode(Protocol.CMD_OK, Protocol.CMD_MSG_DELETE, String.valueOf(messageId)));
+        } else {
+            sendError(Protocol.CMD_MSG_DELETE, res.errorCode(), res.errorMessage());
+        }
+    }
+
+    private void handleHistory(Protocol.Frame frame) {
+        if (!requireAuth(Protocol.CMD_HISTORY) || chatService == null) {
+            return;
+        }
+        String withUsername = frame.field(0);
+        int limit = (int) parseLong(frame.field(1), 50);
+        long beforeRaw = parseLong(frame.field(2), -1);
+        Long beforeId = beforeRaw > 0 ? beforeRaw : null;
+
+        ChatService.ServiceResult<List<ChatMessage>> res =
+                chatService.getHistory(userInfo, withUsername, limit, beforeId);
+        if (res.success()) {
+            for (ChatMessage msg : res.data()) {
+                sendLine(ChatService.encodeMessagePush(msg));
+            }
+            sendLine(Protocol.encode(Protocol.CMD_OK, Protocol.CMD_HISTORY, String.valueOf(res.data().size())));
+        } else {
+            sendError(Protocol.CMD_HISTORY, res.errorCode(), res.errorMessage());
+        }
+    }
+
+    private void handleSearch(Protocol.Frame frame) {
+        if (!requireAuth(Protocol.CMD_SEARCH) || chatService == null) {
+            return;
+        }
+        String keyword = frame.field(0);
+        ChatService.ServiceResult<List<ChatMessage>> res = chatService.searchMessages(userInfo, keyword);
+        if (res.success()) {
+            sendLine(ChatService.encodeSearchOk(res.data()));
+        } else {
+            sendError(Protocol.CMD_SEARCH, res.errorCode(), res.errorMessage());
+        }
+    }
+
+    private void handleProfileUpdate(Protocol.Frame frame) {
+        if (!requireAuth(Protocol.CMD_PROFILE_UPDATE) || authService == null) {
+            return;
+        }
+        String displayName = frame.field(0);
+        String oldPass = frame.field(1);
+        String newPass = frame.field(2);
+        AuthService.AuthResult res = authService.updateProfile(
+                userInfo.getId(), displayName, oldPass, newPass, ipAddress);
+        if (res.success()) {
+            UserInfo updated = res.userInfo();
+            setUserInfo(updated);
+            sendLine(Protocol.encode(Protocol.CMD_OK, Protocol.CMD_PROFILE_UPDATE, updated.getDisplayName()));
+            registry.broadcastLine(Protocol.encode(
+                    Protocol.CMD_USER_ONLINE, updated.getUsername(), updated.getDisplayName()));
+        } else {
+            sendError(Protocol.CMD_PROFILE_UPDATE, res.errorCode(), res.errorMessage());
+        }
+    }
+
+    private static long parseLong(String s, long fallback) {
+        if (s == null || s.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Long.parseLong(s.trim());
+        } catch (NumberFormatException e) {
+            return fallback;
         }
     }
 

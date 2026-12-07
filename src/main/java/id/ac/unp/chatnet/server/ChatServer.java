@@ -4,6 +4,7 @@ import id.ac.unp.chatnet.common.Protocol;
 import id.ac.unp.chatnet.server.db.LogDao;
 import id.ac.unp.chatnet.server.log.ActivityLogger;
 import id.ac.unp.chatnet.server.service.AuthService;
+import id.ac.unp.chatnet.server.service.ChatService;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -21,22 +22,29 @@ public class ChatServer {
     private final LogDao logDao;
     private final ActivityLogger activityLogger;
     private final AuthService authService;
+    private final ChatService chatService;
     private final ExecutorService executor;
 
     private volatile ServerSocket serverSocket;
     private volatile boolean running;
 
     public ChatServer(int port, ClientRegistry registry, LogDao logDao, ActivityLogger activityLogger) {
-        this(port, registry, logDao, activityLogger, null);
+        this(port, registry, logDao, activityLogger, null, null);
     }
 
     public ChatServer(int port, ClientRegistry registry, LogDao logDao,
                       ActivityLogger activityLogger, AuthService authService) {
+        this(port, registry, logDao, activityLogger, authService, null);
+    }
+
+    public ChatServer(int port, ClientRegistry registry, LogDao logDao,
+                      ActivityLogger activityLogger, AuthService authService, ChatService chatService) {
         this.port = port;
         this.registry = registry;
         this.logDao = logDao;
         this.activityLogger = activityLogger;
         this.authService = authService;
+        this.chatService = chatService;
         AtomicInteger threadNum = new AtomicInteger(1);
         this.executor = Executors.newCachedThreadPool(r -> {
             Thread t = new Thread(r, "chatnet-client-" + threadNum.getAndIncrement());
@@ -65,7 +73,7 @@ public class ChatServer {
     }
 
     protected ClientHandler createHandler(Socket clientSocket) {
-        return new ClientHandler(clientSocket, registry, logDao, activityLogger, authService);
+        return new ClientHandler(clientSocket, registry, logDao, activityLogger, authService, chatService);
     }
 
     public int getPort() {
