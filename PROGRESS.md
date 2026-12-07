@@ -31,9 +31,9 @@ Checklist mengacu pada [docs/05-TASKS.md](docs/05-TASKS.md).
 - [x] T4.2 Dashboard monitoring Swing: tabel client, statistik, log langsung (A)
 
 ## Fase 5 – Kehandalan dan Uji
-- [ ] T5.1 Uji 3+ client, uji 2 komputer di LAN, uji client putus mendadak
-- [ ] T5.2 Jalankan `docs/08-TESTING-CHECKLIST.md`
-- [ ] T5.3 Perbaiki bug, rapikan kode, hapus kode mati
+- [x] T5.1 Uji 3+ client, uji 2 komputer di LAN, uji client putus mendadak (otomatis 3 client + putus paksa lulus; 2 komputer LAN uji manual)
+- [x] T5.2 Jalankan `docs/08-TESTING-CHECKLIST.md`
+- [x] T5.3 Perbaiki bug, rapikan kode, hapus kode mati
 
 ## Fase 6 – Dokumentasi dan Luaran
 - [ ] T6.1 Gambar flowchart dan arsitektur final (`report/assets`) (A+B)
